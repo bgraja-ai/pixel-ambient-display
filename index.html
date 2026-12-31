@@ -149,6 +149,18 @@ gap: 14px;
 margin-top: 12px;
 }
 }
+nav {
+opacity: 0;
+visibility: hidden;
+pointer-events: none;
+transition: opacity .25s ease;
+}
+
+body.show-nav nav {
+opacity: 1;
+visibility: visible;
+pointer-events: auto;
+}
 </style>
 </head>
 <body>
@@ -295,6 +307,16 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 $('brightnessBtn').addEventListener('click',()=>{dim=!dim;document.body.style.filter=dim?'brightness(.58)':'none';$('brightnessBtn').textContent=dim?'Normal brightness':'Dim mode'});
 document.addEventListener('click',()=>{if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});},{once:true});
 if('serviceWorker'in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+const nav = document.querySelector('nav');
+let navHideTimer;
+
+function showNav() {
+document.body.classList.add('show-nav');
+clearTimeout(navHideTimer);
+navHideTimer = setTimeout(() => {
+document.body.classList.remove('show-nav');
+}, 3000);
+}
 </script>
 </body>
 </html>
