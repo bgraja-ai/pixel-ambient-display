@@ -317,6 +317,9 @@ navHideTimer = setTimeout(() => {
 document.body.classList.remove('show-nav');
 }, 3000);
 }
+document.addEventListener('pointerdown', showNav);
+document.addEventListener('touchstart', showNav, { passive: true });
+document.addEventListener('click', showNav);
 </script>
 </body>
 </html>
