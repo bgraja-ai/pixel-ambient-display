@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080d17">
+<meta name="description" content="A touch-controlled clock, weather and microphone audio visualizer for your spare phone.">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Ambient Display</title>
+<style>
+:root{color-scheme:dark;--bg:#080d17;--panel:#111a2a;--muted:#91a0b7;--cyan:#59e1ed;--violet:#9b82ff;--line:#25334a}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:#f4f7ff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit;border:1px solid var(--line);background:#131e30;border-radius:14px;padding:12px 17px;min-height:46px;touch-action:manipulation}
+button:active{transform:scale(.98)}button.primary{background:linear-gradient(135deg,#167d91,#5141a5);border:0}
+button.active{border-color:var(--cyan);background:#163343}
+#app{height:100dvh;display:flex;flex-direction:column;padding:clamp(12px,2.5vw,28px);gap:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-size:clamp(12px,1.5vw,16px);letter-spacing:.18em;color:var(--muted);font-weight:700}
+.status{font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.dot{width:8px;height:8px;border-radius:50%;background:#56d89a;display:inline-block}
+main{flex:1;min-height:0;position:relative}
+.screen{height:100%;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:12px}
+.screen.show{display:flex}
+.kicker{color:var(--muted);letter-spacing:.2em;text-transform:uppercase;font-size:clamp(10px,1.3vw,14px)}
+.time{font-size:clamp(76px,17vw,190px);font-weight:250;letter-spacing:-.075em;line-height:1;font-variant-numeric:tabular-nums}
+.date{font-size:clamp(17px,2.6vw,30px);color:#b9c5d8}
+.clock-footer{color:var(--muted);font-size:14px;margin-top:12px}
+.weather-top{display:flex;align-items:center;justify-content:center;gap:clamp(20px,5vw,70px);flex-wrap:wrap}
+.weather-icon{font-size:clamp(58px,10vw,110px)}
+.temp{font-size:clamp(72px,15vw,160px);font-weight:250;letter-spacing:-.07em;line-height:1}
+.condition{font-size:clamp(17px,2.5vw,27px);color:#c4cee0}
+.city{font-size:clamp(18px,2.6vw,28px);font-weight:600}
+.metrics{display:flex;gap:clamp(10px,3vw,28px);margin-top:22px;flex-wrap:wrap;justify-content:center}
+.metric{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 20px;min-width:115px}
+.metric b{display:block;font-size:clamp(18px,2.5vw,27px);margin-top:4px}
+.metric span{font-size:11px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
+.forecast{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;justify-content:center}
+.day{background:#101929;border:1px solid var(--line);border-radius:13px;padding:9px 15px;color:#b8c5d8;font-size:13px}
+.day b{color:#fff;margin-left:7px}
+#visualizer{width:min(94%,1000px);height:min(48vh,360px);display:block}
+.audio-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.hint{color:var(--muted);font-size:13px;max-width:620px;line-height:1.5}
+nav{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+nav button{min-width:clamp(90px,18vw,180px);font-weight:650}
+footer{display:flex;justify-content:space-between;align-items:center;color:#73829a;font-size:11px;gap:10px}
+.small-actions{display:flex;gap:8px}
+.small-actions button{padding:8px 12px;min-height:36px;font-size:12px}
+@media(orientation:portrait){.time{font-size:clamp(70px,22vw,130px)}.weather-top{gap:8px}.metrics{margin-top:8px}.metric{min-width:95px;padding:10px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="brand">AMBIENT / PIXEL</div>
+  <div class="status"><span class="dot"></span><span id="status">READY</span></div>
+</header>
+<main>
+  <section id="clock" class="screen show">
+    <div class="kicker">Local time</div>
+    <div id="time" class="time">--:--</div>
+    <div id="date" class="date">Loading date…</div>
+    <div class="clock-footer">Tap a mode below to change display</div>
+  </section>
+  <section id="weather" class="screen">
+    <div class="kicker">Live conditions</div>
+    <div class="weather-top">
+      <div class="weather-icon" id="weatherIcon">🌤️</div>
+      <div style="text-align:left">
+        <div class="temp"><span id="temp">--</span><span style="font-size:.42em;vertical-align:top">°C</span></div>
+        <div class="condition" id="condition">Getting weather…</div>
+      </div>
+    </div>
+    <div class="city" id="city">Finding your location…</div>
+    <div class="metrics">
+      <div class="metric"><span>Feels like</span><b id="feels">--°</b></div>
+      <div class="metric"><span>Humidity</span><b id="humidity">--%</b></div>
+      <div class="metric"><span>Wind</span><b id="wind">-- km/h</b></div>
+    </div>
+    <div class="forecast" id="forecast"></div>
+    <div class="hint" id="weatherUpdated">Weather refreshes every 15 minutes.</div>
+  </section>
+  <section id="audio" class="screen">
+    <div class="kicker">Microphone spectrum</div>
+    <canvas id="visualizer"></canvas>
+    <div class="audio-actions">
+      <button class="primary" id="startMic">Start microphone</button>
+      <button id="stopMic" disabled>Stop</button>
+    </div>
+    <div class="hint" id="audioHint">Audio is analysed on this phone. Nothing is recorded or uploaded. Tap Start and allow microphone access.</div>
+  </section>
+</main>
+<nav aria-label="Display modes">
+  <button class="active" data-screen="clock">◷ &nbsp; CLOCK</button>
+  <button data-screen="weather">☼ &nbsp; WEATHER</button>
+  <button data-screen="audio">♫ &nbsp; VISUALIZER</button>
+</nav>
+<footer>
+  <span>PIXEL 4a · AMBIENT DISPLAY</span>
+  <div class="small-actions">
+    <button id="wakeBtn">Keep screen on</button>
+    <button id="brightnessBtn">Dim mode</button>
+  </div>
+</footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let currentScreen='clock', stream=null, audioCtx=null, analyser=null, raf=0, wakeLock=null, dim=false;
+function setStatus(s){$('status').textContent=s}
+function setScreen(name){
+  currentScreen=name;
+  document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('show',x.id===name));
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.dataset.screen===name));
+  if(name==='audio' && !stream) $('audioHint').textContent='Tap Start and allow microphone access. Audio stays on this phone.';
+  if(name==='weather' && !$('temp').textContent.trim().match(/^\d/)) loadWeather();
+}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>setScreen(b.dataset.screen)));
+function tick(){
+ const d=new Date();
+ $('time').textContent=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',hour12:false}).format(d);
+ $('date').textContent=new Intl.DateTimeFormat(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(d);
+}
+tick();setInterval(tick,1000);
+const wx={
+ 0:['Clear sky','☀️'],1:['Mainly clear','🌤️'],2:['Partly cloudy','⛅'],3:['Overcast','☁️'],
+ 45:['Fog','🌫️'],48:['Depositing rime fog','🌫️'],51:['Light drizzle','🌦️'],53:['Drizzle','🌦️'],55:['Heavy drizzle','🌧️'],
+ 61:['Light rain','🌦️'],63:['Rain','🌧️'],65:['Heavy rain','🌧️'],71:['Light snow','🌨️'],73:['Snow','❄️'],75:['Heavy snow','❄️'],
+ 80:['Rain showers','🌦️'],81:['Showers','🌧️'],82:['Heavy showers','⛈️'],95:['Thunderstorm','⛈️'],96:['Thunderstorm with hail','⛈️'],99:['Severe thunderstorm','⛈️']
+};
+const weatherLabel=code=>wx[code]||['Changing conditions','🌤️'];
+async function loadWeather(){
+ try{
+  let lat=15.3647,lon=75.1240,place='Hubballi (default location)';
+  if(navigator.geolocation){
+   try{const pos=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{timeout:7000,maximumAge:900000}));
+    lat=pos.coords.latitude;lon=pos.coords.longitude;place='Your location';
+   }catch(e){}
+  }
+  const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4`;
+  const r=await fetch(url);if(!r.ok)throw new Error('Weather service unavailable');const j=await r.json(),c=j.current,d=j.daily;
+  const [label,icon]=weatherLabel(c.weather_code);
+  $('temp').textContent=Math.round(c.temperature_2m);$('condition').textContent=label;$('weatherIcon').textContent=icon;
+  $('city').textContent=place;$('feels').textContent=Math.round(c.apparent_temperature)+'°';
+  $('humidity').textContent=c.relative_humidity_2m+'%';$('wind').textContent=Math.round(c.wind_speed_10m)+' km/h';
+  $('forecast').innerHTML=d.time.slice(1,4).map((day,i)=>`<div class="day">${new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'short'})} ${weatherLabel(d.weather_code[i+1])[1]} <b>${Math.round(d.temperature_2m_max[i+1])}° / ${Math.round(d.temperature_2m_min[i+1])}°</b></div>`).join('');
+  $('weatherUpdated').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' · refreshes every 15 minutes';
+ }catch(e){$('condition').textContent='Weather unavailable';$('weatherUpdated').textContent='Check internet connection and try again.'}
+}
+loadWeather();setInterval(loadWeather,15*60*1000);
+const canvas=$('visualizer'),ctx=canvas.getContext('2d');
+function resizeCanvas(){const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(r.width*dpr);canvas.height=Math.floor(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+new ResizeObserver(resizeCanvas).observe(canvas);resizeCanvas();
+function draw(){
+ if(!analyser)return;
+ const w=canvas.clientWidth,h=canvas.clientHeight,n=analyser.frequencyBinCount,data=new Uint8Array(n);
+ analyser.getByteFrequencyData(data);ctx.clearRect(0,0,w,h);
+ const bars=64,gap=4,bw=(w-gap*(bars-1))/bars;
+ for(let i=0;i<bars;i++){
+  const idx=Math.floor(i/bars*n*.72),v=data[idx]/255;
+  const bh=Math.max(3,v*(h*.88)),x=i*(bw+gap),y=(h-bh)/2;
+  const grad=ctx.createLinearGradient(0,y,0,y+bh);grad.addColorStop(0,'#9b82ff');grad.addColorStop(1,'#59e1ed');
+  ctx.fillStyle=grad;ctx.beginPath();ctx.roundRect(x,y,bw,bh,bw/2);ctx.fill();
+ }
+ raf=requestAnimationFrame(draw);
+}
+$('startMic').addEventListener('click',async()=>{
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Microphone access needs a secure HTTPS website in a supported browser.');
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+  audioCtx=new (window.AudioContext||window.webkitAudioContext)();await audioCtx.resume();
+  analyser=audioCtx.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.82;
+  audioCtx.createMediaStreamSource(stream).connect(analyser);
+  $('startMic').disabled=true;$('stopMic').disabled=false;$('audioHint').textContent='Microphone is live. Move the phone nearer the music source for a stronger response.';
+  setStatus('MIC LIVE');draw();
+ }catch(e){$('audioHint').textContent=e.message||'Could not start microphone. Check Chrome site permissions.';setStatus('MIC OFF')}
+});
+function stopMic(){
+ cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;analyser=null;
+ if(audioCtx){audioCtx.close();audioCtx=null}
+ $('startMic').disabled=false;$('stopMic').disabled=true;$('audioHint').textContent='Microphone stopped. Audio was not saved.';setStatus('READY');
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+$('stopMic').addEventListener('click',stopMic);
+async function requestWake(){
+ try{
+  if(!('wakeLock'in navigator))throw new Error('Wake Lock is not supported by this browser. Set Android screen timeout to 30 minutes.');
+  wakeLock=await navigator.wakeLock.request('screen');$('wakeBtn').textContent='Screen stays on';setStatus('AWAKE');
+  wakeLock.addEventListener('release',()=>{$('wakeBtn').textContent='Keep screen on';setStatus('READY')});
+ }catch(e){$('audioHint').textContent=e.message}
+}
+$('wakeBtn').addEventListener('click',requestWake);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&wakeLock===null&&$('wakeBtn').textContent==='Screen stays on')requestWake()});
+$('brightnessBtn').addEventListener('click',()=>{dim=!dim;document.body.style.filter=dim?'brightness(.58)':'none';$('brightnessBtn').textContent=dim?'Normal brightness':'Dim mode'});
+document.addEventListener('click',()=>{if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});},{once:true});
+if('serviceWorker'in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body>
+</html>

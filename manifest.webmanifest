@@ -1,0 +1,23 @@
+{
+  "name": "Pixel Ambient Display",
+  "short_name": "Ambient",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#080d17",
+  "theme_color": "#080d17",
+  "description": "Touch clock, weather and microphone audio visualizer",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
