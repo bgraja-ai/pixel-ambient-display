@@ -41,8 +41,26 @@ main{flex:1;min-height:0;position:relative}
 #visualizer{width:min(94%,1000px);height:min(48vh,360px);display:block}
 .audio-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .hint{color:var(--muted);font-size:13px;max-width:620px;line-height:1.5}
-nav{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-nav button{min-width:clamp(90px,18vw,180px);font-weight:650}
+nav{
+display:flex;
+flex-direction:column;
+gap:10px;
+justify-content:center;
+flex-wrap:nowrap;
+position:fixed;
+left:12px;
+top:50%;
+transform:translateY(-50%);
+z-index:100;
+}
+nav button{
+min-width:0;
+width:48px;
+height:48px;
+padding:8px;
+font-size:20px;
+font-weight:650;
+}
 footer{display:flex;justify-content:space-between;align-items:center;color:#73829a;font-size:11px;gap:10px}
 .small-actions{display:flex;gap:8px}
 .small-actions button{padding:8px 12px;min-height:36px;font-size:12px}
@@ -144,7 +162,7 @@ margin-top: 12px;
     <div class="kicker">Local time</div>
     <div id="time" class="time">--:--</div>
     <div id="date" class="date">Loading date…</div>
-    <div class="clock-footer">Tap a mode below to change display</div>
+    <div class="clock-footer"></div>
   </section>
   <section id="weather" class="screen">
     <div class="kicker">Live conditions</div>
@@ -175,8 +193,8 @@ margin-top: 12px;
   </section>
 </main>
 <nav aria-label="Display modes">
-  <button class="active" data-screen="clock">◷ &nbsp; CLOCK</button>
-  <button data-screen="weather">☼ &nbsp; WEATHER</button>
+  <button class="active" data-screen="clock" aria-label="Clock" title="Clock">◷</button>
+  <button data-screen="weather" aria-label="Weather" title="Weather">☼</button>
   <button data-screen="audio">♫ &nbsp; VISUALIZER</button>
 </nav>
 <footer>
