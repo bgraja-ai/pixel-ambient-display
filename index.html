@@ -39,6 +39,11 @@ main{flex:1;min-height:0;position:relative}
 .day{background:#101929;border:1px solid var(--line);border-radius:13px;padding:9px 15px;color:#b8c5d8;font-size:13px}
 .day b{color:#fff;margin-left:7px}
 #visualizer{width:min(94%,1000px);height:min(48vh,360px);display:block}
+.spectrum-labels{width:min(94%,1000px);display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:-4px}
+.spectrum-labels span{font-size:clamp(9px,1.25vw,12px);letter-spacing:.14em;font-weight:700;padding:7px 4px;border:1px solid var(--line);border-radius:9px;background:#10091c;color:#d9eaff;text-align:center}
+.spectrum-labels span:nth-child(1){color:#00f5ff;border-color:#087d89}
+.spectrum-labels span:nth-child(2){color:#ff8bea;border-color:#a52a91}
+.spectrum-labels span:nth-child(3){color:#c8ff72;border-color:#668b2a}
 .audio-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .hint{color:var(--muted);font-size:13px;max-width:620px;line-height:1.5}
 nav{
@@ -196,7 +201,8 @@ pointer-events: auto;
   </section>
   <section id="audio" class="screen">
     <div class="kicker">Microphone spectrum</div>
-    <canvas id="visualizer"></canvas>
+    <canvas id="visualizer" aria-label="Live bass, vocal and treble frequency visualizer"></canvas>
+    <div class="spectrum-labels" aria-hidden="true"><span>BASS · 40–250 Hz</span><span>VOCALS · 250–4K Hz</span><span>TREBLE · 4K–12K Hz</span></div>
     <div class="audio-actions">
       <button class="primary" id="startMic">Start microphone</button>
       <button id="stopMic" disabled>Stop</button>
@@ -264,17 +270,76 @@ loadWeather();setInterval(loadWeather,15*60*1000);
 const canvas=$('visualizer'),ctx=canvas.getContext('2d');
 function resizeCanvas(){const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(r.width*dpr);canvas.height=Math.floor(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
 new ResizeObserver(resizeCanvas).observe(canvas);resizeCanvas();
+// Split the live microphone spectrum into bass, vocal/midrange and treble.
+const spectrumBands = [
+ {name:'BASS', min:40, max:250, color:'#00f5ff'},
+ {name:'VOCALS', min:250, max:4000, color:'#ff2bd6'},
+ {name:'TREBLE', min:4000, max:12000, color:'#c8ff72'}
+];
+const barsPerBand = 24;
+const smoothedLevels = new Float32Array(spectrumBands.length * barsPerBand);
+
 function draw(){
- if(!analyser)return;
- const w=canvas.clientWidth,h=canvas.clientHeight,n=analyser.frequencyBinCount,data=new Uint8Array(n);
- analyser.getByteFrequencyData(data);ctx.clearRect(0,0,w,h);
- const bars=64,gap=4,bw=(w-gap*(bars-1))/bars;
- for(let i=0;i<bars;i++){
-  const idx=Math.floor(i/bars*n*.72),v=data[idx]/255;
-  const bh=Math.max(3,v*(h*.88)),x=i*(bw+gap),y=(h-bh)/2;
-  const grad=ctx.createLinearGradient(0,y,0,y+bh);grad.addColorStop(0,'#ff2bd6');grad.addColorStop(.5,'#9b35ff');grad.addColorStop(1,'#00f5ff');
-  ctx.fillStyle=grad;ctx.beginPath();ctx.roundRect(x,y,bw,bh,bw/2);ctx.fill();
- }
+ if(!analyser || !audioCtx)return;
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ const data=new Uint8Array(analyser.frequencyBinCount);
+ analyser.getByteFrequencyData(data);
+ ctx.clearRect(0,0,w,h);
+
+ const binHz=audioCtx.sampleRate/analyser.fftSize;
+ const totalBars=spectrumBands.length*barsPerBand;
+ const gap=Math.max(2,Math.min(5,w/260));
+ const bw=(w-gap*(totalBars-1))/totalBars;
+ const sideGap=gap*2;
+ let barIndex=0;
+
+ spectrumBands.forEach((band,bandIndex)=>{
+  const bandStart=bandIndex*barsPerBand*(bw+gap);
+  const bandWidth=barsPerBand*bw+(barsPerBand-1)*gap;
+
+  // A faint tinted background keeps the three frequency ranges visually distinct.
+  ctx.fillStyle=band.color+'0d';
+  ctx.beginPath();
+  ctx.roundRect(bandStart-sideGap/2,4,bandWidth+sideGap,h-8,10);
+  ctx.fill();
+
+  for(let j=0;j<barsPerBand;j++,barIndex++){
+   const f0=band.min*Math.pow(band.max/band.min,j/barsPerBand);
+   const f1=band.min*Math.pow(band.max/band.min,(j+1)/barsPerBand);
+   const first=Math.max(0,Math.floor(f0/binHz));
+   const last=Math.min(data.length,Math.max(first+1,Math.ceil(f1/binHz)));
+   let sum=0,count=0;
+   for(let k=first;k<last;k++){sum+=data[k];count++}
+   const average=count?sum/count/255:0;
+   const target=Math.pow(average,.78);
+   const previous=smoothedLevels[barIndex];
+   smoothedLevels[barIndex]=target>previous
+    ? previous*.48+target*.52
+    : previous*.84+target*.16;
+
+   const level=smoothedLevels[barIndex];
+   const bh=Math.max(3,level*(h*.78));
+   const x=bandStart+j*(bw+gap);
+   const y=h-bh-8;
+   const grad=ctx.createLinearGradient(0,y,0,h-8);
+   grad.addColorStop(0,band.color);
+   grad.addColorStop(1,bandIndex===1?'#76205f':'#123d55');
+   ctx.fillStyle=grad;
+   ctx.shadowColor=band.color;
+   ctx.shadowBlur=level>.08?10:2;
+   ctx.beginPath();
+   ctx.roundRect(x,y,bw,bh,Math.min(bw/2,5));
+   ctx.fill();
+  }
+  // Subtle separators between the three frequency ranges.
+  if(bandIndex<2){
+   const sx=bandStart+bandWidth+gap*1.5;
+   ctx.shadowBlur=0;
+   ctx.strokeStyle='#ffffff22';
+   ctx.beginPath();ctx.moveTo(sx,10);ctx.lineTo(sx,h-8);ctx.stroke();
+  }
+ });
+ ctx.shadowBlur=0;
  raf=requestAnimationFrame(draw);
 }
 $('startMic').addEventListener('click',async()=>{
@@ -282,9 +347,9 @@ $('startMic').addEventListener('click',async()=>{
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Microphone access needs a secure HTTPS website in a supported browser.');
   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
   audioCtx=new (window.AudioContext||window.webkitAudioContext)();await audioCtx.resume();
-  analyser=audioCtx.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.82;
+  analyser=audioCtx.createAnalyser();analyser.fftSize=4096;analyser.smoothingTimeConstant=.68;
   audioCtx.createMediaStreamSource(stream).connect(analyser);
-  $('startMic').disabled=true;$('stopMic').disabled=false;$('audioHint').textContent='Microphone is live. Move the phone nearer the music source for a stronger response.';
+  $('startMic').disabled=true;$('stopMic').disabled=false;$('audioHint').textContent='Live spectrum is active: bass on the left, vocals in the middle and treble on the right. Move the phone nearer the music source for a stronger response.';
   setStatus('MIC LIVE');draw();
  }catch(e){$('audioHint').textContent=e.message||'Could not start microphone. Check Chrome site permissions.';setStatus('MIC OFF')}
 });
